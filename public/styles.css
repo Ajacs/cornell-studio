@@ -2971,6 +2971,36 @@ button {
   font-family: var(--font-serif);
 }
 
+/* Guide */
+.guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guide-section summary {
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.guide-icon {
+  width: 28px;
+  text-align: center;
+}
+
+.guide-body {
+  margin-top: 12px;
+}
+
+.today-header-right {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 /* Responsive */
 @media (max-width: 960px) {
   .app-shell {

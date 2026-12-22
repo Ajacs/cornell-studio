@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { BIBLIOGRAPHY, BIB_PLATFORMS, BIB_ROUNDS, BIB_TOPICS } from './bibliography.js';
 import { GLOSSARY, GLOSSARY_CATEGORIES } from './glossary.js';
+import { GUIDE } from './guide.js';
 import { CODE_THEMES } from './highlight.js';
 import { escapeHtml, renderMarkdown } from './markdown.js';
 import { createLearn } from './learn.js';
@@ -277,6 +278,8 @@ async function navigate(view, { round } = {}) {
     learn.render();
   } else if (view === 'glossary') {
     renderGlossary();
+  } else if (view === 'guide') {
+    renderGuide();
   } else if (view === 'notes') {
     await refreshGlobalData();
     renderNotesLibrary();
@@ -625,7 +628,7 @@ function renderToday() {
           <h1 class="page-title">Hoy</h1>
           <p class="page-subtitle">${escapeHtml(formatPlanDate(today))}</p>
         </div>
-        <div class="today-header-right">${countdown}</div>
+        <div class="today-header-right">${countdown}<button class="btn-small" id="today-guide">❓ Cómo funciona</button></div>
       </div>
 
       ${roundProtocolHtml(next)}
@@ -683,6 +686,7 @@ function renderToday() {
     btn.addEventListener('click', () => startStudy({ dueOnly: d.dueToday > 0 }));
   });
   document.getElementById('today-set-date')?.addEventListener('click', () => navigate('settings'));
+  document.getElementById('today-guide')?.addEventListener('click', () => navigate('guide'));
   mainEl.querySelectorAll('.today-check').forEach((btn) => {
     btn.addEventListener('click', async () => {
       await setStepDone(session.date, btn.dataset.step, !isStepDone(session, btn.dataset.step));
@@ -2186,6 +2190,30 @@ function renderCardsBrowser() {
 }
 
 // ==================== SETTINGS VIEW ====================
+
+// ==================== GUIDE ====================
+
+function renderGuide() {
+  mainEl.innerHTML = `
+    <div class="container-narrow">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Cómo usar Cornell Studio</h1>
+          <p class="page-subtitle">Todo lo que necesitas para sacarle provecho, en orden. Toca cada sección para abrirla.</p>
+        </div>
+      </div>
+      <div class="guide-list">
+        ${GUIDE.map(
+          (sec, i) => `
+          <details class="card guide-section" ${i === 0 ? 'open' : ''}>
+            <summary><span class="guide-icon">${sec.icon}</span>${escapeHtml(sec.title)}</summary>
+            <div class="md-body guide-body">${md(sec.body)}</div>
+          </details>`
+        ).join('')}
+      </div>
+    </div>
+  `;
+}
 
 // ==================== GLOSSARY ====================
 
