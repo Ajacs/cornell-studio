@@ -2844,6 +2844,133 @@ button {
   font-size: 15px;
 }
 
+/* Study modules */
+.module-stages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.module-stage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.module-stage span {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-hover);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.module-stage.done span {
+  background: var(--success);
+  color: #fff;
+}
+
+.module-stage.current {
+  border-color: var(--accent);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.module-summary {
+  background: var(--summary-bg);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.module-row {
+  border-top: 1px solid var(--border);
+  padding: 10px 2px;
+}
+
+.module-row summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.module-row[open] summary {
+  margin-bottom: 8px;
+}
+
+.module-q-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+  line-height: 1.5;
+}
+
+.module-model {
+  border-left: 3px solid var(--success);
+  padding: 4px 0 4px 12px;
+  margin: 4px 0 6px;
+}
+
+/* Glossary */
+.gloss-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gloss-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gloss-term {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 750;
+}
+
+.gloss-es {
+  font-size: 13px;
+}
+
+.gloss-def {
+  margin: 8px 0 10px;
+  font-size: 15px;
+}
+
+.gloss-example {
+  background: var(--surface-subtle);
+  border-left: 3px solid var(--info);
+  padding: 8px 12px;
+  line-height: 1.6;
+}
+
+.gloss-example .practice-label {
+  margin-top: 0;
+}
+
+.gloss-say {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-family: var(--font-serif);
+}
+
 /* Responsive */
 @media (max-width: 960px) {
   .app-shell {
@@ -2921,6 +3048,9 @@ button {
   }
   .round-dates {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .module-stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .practice-split {
     grid-template-columns: minmax(0, 1fr);

@@ -278,6 +278,48 @@ app.post('/payments', async (req, res) => {
     ],
     refactor: 'Reintentar sólo errores transitorios y operaciones idempotentes, backoff exponencial con jitter y presupuesto, cache explícita fuera de la firma y log + métrica cuando se usa el valor de respaldo.',
   },
+  {
+    id: 'code-concurrency-java',
+    rounds: ['business'],
+    title: 'Límite diario concurrente',
+    lang: 'java',
+    context: 'Servicio que autoriza compras contra un límite diario. Corre en 3 instancias detrás de un balanceador y recibe cientos de peticiones simultáneas.',
+    code: `public class DailyLimitService {
+    private final Map<String, Long> spentToday = new HashMap<>();
+    private final ExecutorService pool = Executors.newFixedThreadPool(200);
+    private static final SimpleDateFormat FMT = new SimpleDateFormat("yyyy-MM-dd");
+
+    public boolean tryAuthorize(String cardId, long amountCents, long limitCents) {
+        long spent = spentToday.getOrDefault(cardId, 0L);
+        if (spent + amountCents > limitCents) {
+            return false;
+        }
+        spentToday.put(cardId, spent + amountCents);
+        return true;
+    }
+
+    public CompletableFuture<Boolean> authorizeAsync(String cardId, long amountCents, long limitCents) {
+        return CompletableFuture.supplyAsync(() -> {
+            fraudClient.score(cardId);
+            return tryAuthorize(cardId, amountCents, limitCents);
+        });
+    }
+
+    public String todayKey() {
+        return FMT.format(new Date());
+    }
+}`,
+    interviewer: 'Two purchases for the same card arrive at the same millisecond on the same instance. Walk me through what happens.',
+    bugs: [
+      { trap: 'state', line: 2, desc: 'HashMap no es thread-safe: escrituras concurrentes pueden perder entradas o corromper la estructura. Mínimo ConcurrentHashMap.' },
+      { trap: 'state', line: 7, desc: 'Check-then-act (líneas 7–11): dos hilos leen el mismo gasto, ambos pasan el if y ambos escriben: se excede el límite. La lectura y la escritura deben ser un solo paso atómico (compute/merge o un UPDATE condicional).' },
+      { trap: 'state', line: 2, desc: 'El contador vive en memoria de cada instancia: con 3 instancias cada una aprueba hasta el límite (3× el límite real). El límite necesita una fuente de verdad compartida (base de datos o Redis).' },
+      { trap: 'wellmanaged', line: 16, desc: 'supplyAsync sin executor usa el ForkJoinPool común (núcleos − 1) y aquí hace una llamada bloqueante: lo agota para toda la JVM. Pasar un executor propio o de virtual threads; además el pool de la línea 3 nunca se usa ni se cierra.' },
+      { trap: 'wellmanaged', line: 17, desc: 'Llamada HTTP bloqueante sin timeout ni manejo de error: un servicio de fraude lento cuelga la autorización. orTimeout / timeout del cliente + exceptionally con una decisión de respaldo.' },
+      { trap: 'parsing', line: 4, desc: 'SimpleDateFormat estático no es thread-safe (fechas corruptas bajo concurrencia) y usa la zona horaria del servidor. DateTimeFormatter (inmutable) con un Clock y la zona del negocio.' },
+    ],
+    refactor: 'Límite en la base con UPDATE … WHERE spent + :amount <= :limit (atómico y compartido entre instancias), llamadas bloqueantes en un executor de virtual threads con Semaphore hacia el servicio de fraude, timeouts explícitos y fechas con DateTimeFormatter + Clock inyectado.',
+  },
 ];
 
 export const AGENTIC_PHASES = [

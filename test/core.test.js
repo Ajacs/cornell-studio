@@ -11,6 +11,7 @@ import {
 import { seedNotes } from '../lib/seed.js';
 import { starChecks } from '../public/js/drills.js';
 import { SCENARIOS, SIMULATIONS, promptWithScenario, simulationReadiness } from '../public/js/simulations.js';
+import { MODULES } from '../public/js/modules.js';
 import { STUDY_PLAN, stepsFor } from '../public/js/study-plan.js';
 import { computeNextState, defaultCardState, isCardDue } from '../lib/sm2.js';
 import { LocalStorage } from '../lib/storage.js';
@@ -239,6 +240,11 @@ test('new cards are capped per day and mixed across notes', () => {
   assert.equal(after.length, 2);
   assert.equal(storage.listFlashcards({}).length, 8);
 
+  // A note locked behind an unfinished study module introduces no new cards.
+  storage.saveSettings({ newPerDay: 10, lockedNotes: ['beta'] });
+  const unlockedOnly = storage.listFlashcards({ dueOnly: true }).filter((c) => c.srs.status === 'new');
+  assert.ok(unlockedOnly.every((c) => c.noteId === 'alpha'));
+
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
@@ -300,10 +306,15 @@ test('simulation readiness, scenario prompts and plan steps', () => {
   assert.match(promptWithScenario('engineering', scenario), /Scenario seed — use this instead of inventing one/);
   assert.equal(promptWithScenario('engineering', null), SIMULATIONS.engineering.prompts[0].text);
 
+  // Module days follow the tutorial order: read → write → practice → … → cards last.
   const fullDay = STUDY_PLAN.find((s) => s.date === '2026-12-28');
-  assert.deepEqual(stepsFor(fullDay).map((s) => s.id), ['cards', 'reading', 'practice', 'simulation', 'debrief', 'star']);
+  assert.deepEqual(stepsFor(fullDay).map((s) => s.id), ['read', 'write', 'practice', 'simulation', 'debrief', 'star', 'cards']);
   const eveningDay = STUDY_PLAN.find((s) => s.date === '2026-12-22');
-  assert.deepEqual(stepsFor(eveningDay).map((s) => s.id), ['cards', 'reading', 'practice', 'star']);
+  assert.deepEqual(stepsFor({ ...eveningDay, watch: true }).map((s) => s.id), ['read', 'watch', 'write', 'practice', 'star', 'cards']);
+  assert.equal(stepsFor(eveningDay).reduce((sum, s) => sum + s.minutes, 0), 180);
+  const simOnlyDay = STUDY_PLAN.find((s) => s.date === '2026-12-30');
+  assert.deepEqual(stepsFor(simOnlyDay).map((s) => s.id), ['cards', 'reading', 'practice', 'simulation', 'debrief', 'star']);
+  assert.ok(STUDY_PLAN.flatMap((s) => s.modules || []).every((id) => MODULES.some((m) => m.id === id)));
   assert.ok(STUDY_PLAN.filter((s) => s.simulation?.scenario).every((s) => SCENARIOS[s.simulation.round].some((sc) => sc.id === s.simulation.scenario)));
 });
 

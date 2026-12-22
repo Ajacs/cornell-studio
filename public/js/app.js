@@ -1,7 +1,10 @@
 import { api } from './api.js';
 import { BIBLIOGRAPHY, BIB_PLATFORMS, BIB_ROUNDS, BIB_TOPICS } from './bibliography.js';
+import { GLOSSARY, GLOSSARY_CATEGORIES } from './glossary.js';
 import { CODE_THEMES } from './highlight.js';
 import { escapeHtml, renderMarkdown } from './markdown.js';
+import { createLearn } from './learn.js';
+import { MODULE_WATCH, moduleById } from './modules.js';
 import { createPractice } from './practice.js';
 import { GENERAL_CATEGORY, ROUNDS, roundById, roundByLabel } from './rounds.js';
 import { SCENARIOS, SIMULATIONS, promptWithScenario } from './simulations.js';
@@ -72,6 +75,10 @@ const state = {
   bibRound: 'all',
   bibTopic: 'all',
   bibStatus: 'all', // 'all' | 'pending' | 'reading' | 'done'
+
+  // Glossary view state
+  glossSearch: '',
+  glossCat: 'all',
 };
 
 // DOM references
@@ -85,6 +92,7 @@ const templateModalEl = document.getElementById('template-modal');
 const templateGridEl = document.getElementById('template-grid');
 
 const practice = createPractice({ state, mainEl, api, navigate, toast, escapeHtml, md, roundById });
+const learn = createLearn({ state, mainEl, api, navigate, toast, escapeHtml, md, roundById, practice, startStudy });
 
 function md(text) {
   return renderMarkdown(text, {
@@ -167,6 +175,7 @@ async function refreshGlobalData() {
   state.notesDir = notesRes.notesDir || 'notes/';
   state.dashboard = dashRes;
   state.settings = settingsRes;
+  if (await learn.ensureLockedNotes()) state.dashboard = await api.getDashboard();
 
   sidebarNotesDirEl.textContent = `📁 ${state.notesDir}`;
   sidebarNotesDirEl.title = `Archivos Markdown locales en: ${state.notesDir}`;
@@ -213,7 +222,7 @@ function renderRoundNav() {
 function updateNavActive() {
   document.querySelectorAll('.nav-item').forEach((btn) => {
     const active =
-      state.view === 'round' || state.view === 'practice'
+      state.view === 'round' || state.view === 'practice' || state.view === 'module'
         ? btn.dataset.view === 'round' && btn.dataset.round === state.activeRound
         : btn.dataset.view === state.view || (state.view === 'note' && btn.dataset.view === 'notes');
     btn.classList.toggle('active', active);
@@ -263,6 +272,11 @@ async function navigate(view, { round } = {}) {
   } else if (view === 'practice') {
     await refreshGlobalData();
     await practice.render();
+  } else if (view === 'module') {
+    await refreshGlobalData();
+    learn.render();
+  } else if (view === 'glossary') {
+    renderGlossary();
   } else if (view === 'notes') {
     await refreshGlobalData();
     renderNotesLibrary();
@@ -403,6 +417,13 @@ function isStepDone(session, stepId) {
   const progress = sessionProgress(session.date);
   if (progress[stepId]) return true;
   if (stepId === 'reading' && session.reading.length === 0) return true;
+  if (session.modules?.length && ['read', 'write', 'practice'].includes(stepId)) {
+    const flag = { read: 'read', write: 'questionsDone', practice: 'practiced' }[stepId];
+    return session.modules.every((id) => {
+      const p = learn.progressOf(id);
+      return p.done || p[flag];
+    });
+  }
   if (stepId === 'cards' && session.date === localDateString()) {
     const d = state.dashboard;
     return d.reviewsToday > 0 && (d.dueToday === 0 || d.reviewsToday >= d.dailyGoal);
@@ -422,6 +443,7 @@ async function setStepDone(date, stepId, done) {
 
 // The plan's "weakest" days point at the round with the lowest card mastery.
 function resolveSession(session) {
+  if (session?.modules) session = { ...session, watch: session.modules.some((id) => MODULE_WATCH[id]) };
   if (!session || session.round !== 'weakest') return session;
   const weakest = [...ROUNDS].sort((a, b) => roundStats(a).masteryPercent - roundStats(b).masteryPercent)[0];
   return {
@@ -448,8 +470,33 @@ function bibItemHtml(ref) {
   `;
 }
 
+function moduleButtonsHtml(session, stage) {
+  return `<div class="exercise-actions">${session.modules
+    .map((id) => {
+      const m = moduleById(id);
+      return m ? `<button class="btn-small btn-primary today-open-module" data-module="${id}" data-stage="${stage}">${escapeHtml(m.title)} →</button>` : '';
+    })
+    .join('')}</div>`;
+}
+
 function stepBodyHtml(session, step) {
   const d = state.dashboard;
+  if (session.modules?.length) {
+    if (step.id === 'read') return moduleButtonsHtml(session, 'read');
+    if (step.id === 'write') return moduleButtonsHtml(session, 'questions');
+    if (step.id === 'practice') return moduleButtonsHtml(session, 'practice');
+    if (step.id === 'watch') {
+      return `<ul class="today-list">${session.modules.flatMap((id) => MODULE_WATCH[id] || []).map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>`;
+    }
+    if (step.id === 'cards') {
+      return `
+        <p class="today-step-meta">${d.dueToday > 0 ? `${d.dueToday} tarjetas para hoy · llevas ${d.reviewsToday}` : `Sin pendientes · llevas ${d.reviewsToday}`}</p>
+        <div class="exercise-actions">
+          ${moduleButtonsHtml(session, 'review')}
+          <button class="btn-small today-start-cards">⚡ Repasar</button>
+        </div>`;
+    }
+  }
   if (step.id === 'cards') {
     return `
       <p class="today-step-meta">${d.dueToday > 0 ? `${d.dueToday} tarjetas pendientes · llevas ${d.reviewsToday} hoy` : `Sin pendientes · llevas ${d.reviewsToday} hoy`}</p>
@@ -525,7 +572,7 @@ function renderToday() {
       <div class="card today-session" style="--round-color:${round.color};">
         <div class="today-session-head">
           <div>
-            <div class="today-kicker">${isToday ? 'Sesión de hoy' : `Próxima sesión · ${escapeHtml(formatPlanDate(session.date))}`} · ${round.icon} ${escapeHtml(round.label)}</div>
+            <div class="today-kicker">${isToday ? (session.modules?.length ? 'Tutorial de hoy' : 'Sesión de hoy') : `Próxima sesión · ${escapeHtml(formatPlanDate(session.date))}`} · ${round.icon} ${escapeHtml(round.label)}</div>
             <h2 class="today-session-title">${escapeHtml(session.title)}</h2>
             <div class="muted round-tile-sub">${
               session.full
@@ -551,7 +598,7 @@ function renderToday() {
                 </button>
                 <div class="today-step-main">
                   <div class="today-step-title">
-                    <strong>${escapeHtml(step.label)}</strong>
+                    <strong>${step.icon ? `${step.icon} ` : ''}${escapeHtml(step.label)}</strong>
                     <span class="muted">${step.minutes} min</span>
                   </div>
                   <div class="today-step-hint muted">${escapeHtml(step.hint)}</div>
@@ -642,6 +689,9 @@ function renderToday() {
       renderToday();
     });
   });
+  mainEl.querySelectorAll('.today-open-module').forEach((btn) => {
+    btn.addEventListener('click', () => learn.open(btn.dataset.module, btn.dataset.stage));
+  });
   mainEl.querySelectorAll('.today-copy-sim').forEach((btn) => {
     btn.addEventListener('click', () => {
       const scenario = (SCENARIOS[btn.dataset.round] || []).find((sc) => sc.id === btn.dataset.scenario);
@@ -697,6 +747,11 @@ function renderRound() {
           <p class="muted round-tile-sub">${stats.notes} nota${stats.notes === 1 ? '' : 's'} · ${stats.totalCards} tarjetas · ${stats.dueCards} pendientes</p>
         </div>
       </div>
+
+      ${(() => {
+        const html = learn.roundSectionHtml(round.id);
+        return html ? `<h2 class="section-title">Módulos de estudio <span class="muted round-tile-sub">lectura → preguntas → práctica → repaso</span></h2>${html}` : '';
+      })()}
 
       <h2 class="section-title">${round.id === 'agentic' ? 'Práctica guiada 20 + 5' : round.id === 'behavioral' ? 'Historias STAR' : 'Ejercicios'}</h2>
       <div id="round-exercises"><p class="muted">Cargando…</p></div>
@@ -775,6 +830,7 @@ function renderRound() {
   mainEl.querySelectorAll('.round-note-row').forEach((btn) => {
     btn.addEventListener('click', () => openNote(btn.dataset.noteId, 'preview'));
   });
+  learn.bindOpenButtons();
   practice.roundSectionHtml(round.id).then((html) => {
     const el = document.getElementById('round-exercises');
     if (!el || state.view !== 'round' || state.activeRound !== round.id) return;
@@ -2130,6 +2186,73 @@ function renderCardsBrowser() {
 }
 
 // ==================== SETTINGS VIEW ====================
+
+// ==================== GLOSSARY ====================
+
+function renderGlossary() {
+  const q = state.glossSearch.trim().toLowerCase();
+  const items = GLOSSARY.filter((g) => {
+    if (state.glossCat !== 'all' && g.cat !== state.glossCat) return false;
+    if (!q) return true;
+    return [g.term, g.es, g.def, g.example, g.say].filter(Boolean).join(' ').toLowerCase().includes(q);
+  });
+  const counts = GLOSSARY.reduce((acc, g) => ({ ...acc, [g.cat]: (acc[g.cat] || 0) + 1 }), {});
+
+  mainEl.innerHTML = `
+    <div class="container-narrow">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Glosario</h1>
+          <p class="page-subtitle">${GLOSSARY.length} términos en inglés, como los vas a decir en la entrevista: qué son, un ejemplo con números y la frase para usarlo.</p>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:18px;padding:14px 16px;">
+        <input type="search" id="gloss-search" value="${escapeHtml(state.glossSearch)}" placeholder="Buscar un término o concepto (ej. outbox, p99, virtual threads)…" class="practice-input" style="margin-bottom:10px;" />
+        <div class="category-pills" style="margin:0;">
+          <button type="button" class="cat-pill gloss-cat ${state.glossCat === 'all' ? 'active' : ''}" data-cat="all">Todos (${GLOSSARY.length})</button>
+          ${GLOSSARY_CATEGORIES.map(
+            (c) => `<button type="button" class="cat-pill gloss-cat ${state.glossCat === c ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(c)} (${counts[c] || 0})</button>`
+          ).join('')}
+        </div>
+      </div>
+      ${
+        items.length === 0
+          ? '<div class="empty-state"><h3>Sin resultados</h3><p class="muted">Prueba con otra palabra o categoría.</p></div>'
+          : `<div class="gloss-list">${items
+              .map(
+                (g) => `
+            <article class="card gloss-item">
+              <div class="gloss-head">
+                <h2 class="gloss-term">${escapeHtml(g.term)}</h2>
+                ${g.es ? `<span class="muted gloss-es">${escapeHtml(g.es)}</span>` : ''}
+                <span class="badge badge-info">${escapeHtml(g.cat)}</span>
+              </div>
+              <p class="gloss-def">${escapeHtml(g.def)}</p>
+              <div class="gloss-example"><span class="practice-label">Ejemplo</span>${escapeHtml(g.example)}</div>
+              ${g.say ? `<p class="gloss-say">🗣️ <em>“${escapeHtml(g.say)}”</em></p>` : ''}
+            </article>`
+              )
+              .join('')}</div>`
+      }
+    </div>
+  `;
+
+  const searchInput = document.getElementById('gloss-search');
+  searchInput?.addEventListener('input', (e) => {
+    state.glossSearch = e.target.value;
+    const pos = e.target.selectionStart;
+    renderGlossary();
+    const next = document.getElementById('gloss-search');
+    next?.focus();
+    next?.setSelectionRange(pos, pos);
+  });
+  mainEl.querySelectorAll('.gloss-cat').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      state.glossCat = btn.dataset.cat;
+      renderGlossary();
+    })
+  );
+}
 
 // ==================== BIBLIOGRAPHY ====================
 

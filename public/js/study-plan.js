@@ -16,9 +16,25 @@ export const SESSION_STEPS = [
   { id: 'star', label: 'STAR del día', minutes: 15, fullMinutes: 15, hint: 'Graba 2–3 min. ¿Action ≥ 60 %? ¿2 números en el Result?' },
 ];
 
+/**
+ * Tutorial steps for days with study modules, in the order that builds skill:
+ * read → (watch) → write → practice → (simulate) → say → review cards.
+ */
+export const TUTORIAL_STEPS = [
+  { id: 'read', icon: '📖', label: 'Leer', minutes: 40, fullMinutes: 45, hint: 'Abre el módulo: lee los capítulos indicados y tu nota del tema. Busca la respuesta a «¿por qué?», no memorices.' },
+  { id: 'watch', icon: '🎥', label: 'Ver', only: 'watch', minutes: 15, fullMinutes: 15, hint: 'Opcional: el video o lección indicada, buscando lo que dice el módulo.' },
+  { id: 'write', icon: '✍️', label: 'Escribir', minutes: 30, fullMinutes: 30, hint: 'Responde las preguntas del módulo de memoria, por escrito; luego compara con la respuesta modelo y califícate.' },
+  { id: 'practice', icon: '🧮', label: 'Practicar y calcular', minutes: 50, fullMinutes: 30, hint: 'Los ejercicios del módulo: cálculos con calculadora, code review o explicaciones en voz alta.' },
+  { id: 'simulation', icon: '🎯', label: 'Simulacro realista', only: 'simulation', fullMinutes: 75, hint: 'Como si fuera la entrevista: sin buscar nada y en inglés.' },
+  { id: 'debrief', icon: '🗂️', label: 'Error log', only: 'simulation', fullMinutes: 30, hint: 'Pega la evaluación en el error log de la ronda y conviértela en 3–5 tarjetas.' },
+  { id: 'star', icon: '🗣️', label: 'Decir en voz alta: STAR del día', minutes: 15, fullMinutes: 15, hint: 'Grábate 2–3 min. ¿Action ≥ 60 %? ¿2 números en el Result?' },
+  { id: 'cards', icon: '🔁', label: 'Repasar tarjetas', minutes: 30, fullMinutes: 30, hint: 'Al final: termina el módulo para activar sus tarjetas y repasa las de hoy en voz alta.' },
+];
+
 export const STUDY_PLAN = [
   {
     date: '2026-12-22',
+    modules: ['m-ag-playbook'],
     round: 'agentic',
     title: 'Agentic I — Flujo y atajos reales',
     reading: [
@@ -33,6 +49,7 @@ export const STUDY_PLAN = [
   },
   {
     date: '2026-12-23',
+    modules: ['m-ge-migration'],
     round: 'engineering',
     title: 'General Engineering I — Migración',
     reading: [{ bib: 'monolith-to-microservices', what: 'Cap. 3 Splitting the Monolith: strangler fig, parallel run, branch by abstraction.' }],
@@ -46,6 +63,7 @@ export const STUDY_PLAN = [
   { date: '2026-12-25', rest: true, title: 'Descanso · Navidad' },
   {
     date: '2026-12-26',
+    modules: ['m-bc-framework'],
     round: 'business',
     title: 'Business Case I — Code review y cálculos',
     reading: [
@@ -60,6 +78,7 @@ export const STUDY_PLAN = [
   },
   {
     date: '2026-12-27',
+    modules: ['m-bh-brandon'],
     round: 'behavioral',
     title: 'Behavioral — Matriz de 8 historias',
     reading: [
@@ -73,6 +92,7 @@ export const STUDY_PLAN = [
   // ---- Tiempo completo: un simulacro realista por día, rotando rondas ----
   {
     date: '2026-12-28',
+    modules: ['m-ge-fundamentals', 'm-ge-resilience'],
     full: true,
     round: 'engineering',
     title: 'General Engineering — Primer simulacro completo',
@@ -86,6 +106,7 @@ export const STUDY_PLAN = [
   },
   {
     date: '2026-12-29',
+    modules: ['m-bc-numbers', 'm-bc-java-concurrency'],
     full: true,
     round: 'business',
     title: 'Business Case — Primer simulacro completo',
@@ -120,6 +141,7 @@ export const STUDY_PLAN = [
   { date: '2027-01-01', rest: true, title: 'Descanso · Año Nuevo' },
   {
     date: '2027-01-02',
+    modules: ['m-ge-data'],
     full: true,
     round: 'engineering',
     title: 'General Engineering — Migración de legado',
@@ -133,6 +155,7 @@ export const STUDY_PLAN = [
   },
   {
     date: '2027-01-03',
+    modules: ['m-bc-ops'],
     full: true,
     round: 'business',
     title: 'Business Case — Fraude vs. fricción',
@@ -166,6 +189,7 @@ export const STUDY_PLAN = [
   },
   {
     date: '2027-01-06',
+    modules: ['m-ge-ops-security', 'm-ge-tandem'],
     full: true,
     round: 'engineering',
     title: 'General Engineering — Multi-región y residencia de datos',
@@ -221,6 +245,15 @@ export const STUDY_PLAN = [
 
 /** The steps that apply to a session, with the right duration. */
 export function stepsFor(session) {
+  if (session.modules?.length) {
+    const steps = TUTORIAL_STEPS.filter((s) => !s.only || session[s.only]).map((s) => ({
+      ...s,
+      minutes: session.full ? s.fullMinutes : s.minutes ?? s.fullMinutes,
+    }));
+    // Without a "ver" step, its 15 minutes go to practice.
+    if (!session.watch) steps.find((s) => s.id === 'practice').minutes += 15;
+    return steps;
+  }
   return SESSION_STEPS.filter((s) => !s.only || session[s.only]).map((s) => ({
     ...s,
     minutes: session.full ? s.fullMinutes : s.minutes ?? s.fullMinutes,
