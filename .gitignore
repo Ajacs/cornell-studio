@@ -1,0 +1,6 @@
+node_modules/
+.DS_Store
+# Tu progreso, ajustes e historias STAR cambian a diario: viven en tu máquina
+# (data/) o en el disco del servidor (/var/data), no en el repo.
+data/*
+!data/.gitkeep

@@ -1,0 +1,13 @@
+{
+  "name": "cornell-powerday",
+  "version": "1.0.0",
+  "description": "Local-first Cornell Markdown notes & spaced repetition flashcards for Capital One Power Day prep",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

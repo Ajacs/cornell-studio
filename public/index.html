@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cornell Studio — Capital One Staff SWE Power Day</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">C</div>
+          <div>
+            <div class="brand-title">Cornell Studio</div>
+            <div class="brand-subtitle">Staff SWE · Capital One</div>
+          </div>
+        </div>
+        <button class="icon-btn" id="theme-toggle" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
+          <span id="theme-icon">☾</span>
+        </button>
+      </div>
+
+      <div class="sidebar-cta">
+        <button class="btn btn-primary sidebar-new-btn" id="btn-new-note" title="Crear nueva nota Cornell">
+          <span>+ Nueva nota Cornell</span>
+        </button>
+      </div>
+
+      <nav class="main-nav" aria-label="Navegación principal">
+        <div class="nav-group">
+          <button class="nav-item active" data-view="dashboard">
+            <span class="nav-icon">☀</span>
+            <span>Hoy</span>
+          </button>
+          <button class="nav-item" data-view="study">
+            <span class="nav-icon">⚡</span>
+            <span>Repasar tarjetas</span>
+            <span class="badge badge-accent" id="nav-due-badge" hidden>0</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">Rondas del Power Day</div>
+          <div id="nav-rounds"></div>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">Biblioteca</div>
+          <button class="nav-item" data-view="notes">
+            <span class="nav-icon">📄</span>
+            <span>Notas</span>
+            <span class="badge" id="nav-total-notes-badge">0</span>
+          </button>
+          <button class="nav-item" data-view="cards">
+            <span class="nav-icon">▤</span>
+            <span>Banco de Cards</span>
+            <span class="badge" id="nav-total-cards-badge">0</span>
+          </button>
+          <button class="nav-item" data-view="bibliography">
+            <span class="nav-icon">📚</span>
+            <span>Bibliografía</span>
+          </button>
+        </div>
+
+        <div class="nav-bottom-group">
+          <div class="sidebar-progress-card" id="sidebar-progress-card"></div>
+          <button class="nav-item" data-view="settings">
+            <span class="nav-icon">⚙</span>
+            <span>Ajustes</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="local-path-pill" id="sidebar-notes-dir" title="Carpeta local de archivos Markdown">
+          📁 notes/
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-content" id="main-content">
+      <!-- Dynamic view rendered by app.js -->
+    </main>
+  </div>
+
+  <!-- Template Picker Modal -->
+  <div class="modal-backdrop" id="template-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="template-modal-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="template-modal-title">Nueva Nota Cornell</h2>
+          <p class="muted">Elige una plantilla diseñada para el Power Day o empieza en blanco.</p>
+        </div>
+        <button class="icon-btn" id="close-template-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="template-grid" id="template-grid"></div>
+    </div>
+  </div>
+
+  <!-- Code Lightbox Modal -->
+  <div class="modal-backdrop" id="code-lightbox" hidden>
+    <div class="modal-card code-lightbox-card" role="dialog" aria-modal="true" aria-label="Vista ampliada de código">
+      <div id="code-lightbox-body" class="md-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

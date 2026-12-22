@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: cornell-studio
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_USER
+        value: yo
+      - key: APP_PASSWORD
+        sync: false
+    disk:
+      name: cornell-data
+      mountPath: /var/data
+      sizeGB: 1
