@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { seedNotes } from './lib/seed.js';
+import { seedNotes, seedStories } from './lib/seed.js';
 import { LocalStorage } from './lib/storage.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -231,6 +231,13 @@ if (isMain) {
   });
   if (seeded.length > 0) {
     console.log(`  Notas iniciales copiadas: ${seeded.join(', ')}`);
+  }
+  const seededStories = seedStories({
+    seedStoriesFile: process.env.SEED_STORIES_FILE || path.join(__dirname, 'seed', 'stories.json'),
+    dataDir: process.env.DATA_DIR || path.join(__dirname, 'data'),
+  });
+  if (seededStories.length > 0) {
+    console.log(`  Historias STAR iniciales copiadas: ${seededStories.join(', ')}`);
   }
   if (!process.env.APP_PASSWORD && !['127.0.0.1', 'localhost', '::1'].includes(HOST)) {
     console.warn('  ⚠ El servidor escucha fuera de localhost sin APP_PASSWORD: cualquiera podría editar tus notas.');

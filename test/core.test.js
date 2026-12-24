@@ -8,7 +8,7 @@ import {
   parseCornellMarkdown,
   serializeCornellMarkdown,
 } from '../lib/markdown-cornell.js';
-import { seedNotes } from '../lib/seed.js';
+import { seedNotes, seedStories } from '../lib/seed.js';
 import { starChecks } from '../public/js/drills.js';
 import { SCENARIOS, SIMULATIONS, promptWithScenario, simulationReadiness } from '../public/js/simulations.js';
 import { MODULES } from '../public/js/modules.js';
@@ -284,6 +284,38 @@ test('starChecks flags Action share, numbers in Result and first person', () => 
   assert.equal(strong.checks.find((c) => c.id === 'action').ok, true);
   assert.equal(strong.checks.find((c) => c.id === 'numbers').ok, true);
   assert.equal(strong.checks.find((c) => c.id === 'i').ok, true);
+});
+
+test('seedStories copies bundled STAR stories once, preserves edits/deletes, and passes all 4 starChecks', () => {
+  const bundledPath = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'seed', 'stories.json');
+  const bundled = JSON.parse(fs.readFileSync(bundledPath, 'utf8'));
+  assert.ok(bundled.length >= 5);
+
+  for (const story of bundled) {
+    const res = starChecks(story);
+    for (const chk of res.checks) {
+      assert.equal(chk.ok, true, `${story.id} failed check "${chk.id}": ${chk.label}`);
+    }
+  }
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cornell-seed-stories-'));
+  const dataDir = path.join(tmpDir, 'data');
+  const firstRun = seedStories({ seedStoriesFile: bundledPath, dataDir });
+  assert.equal(firstRun.length, bundled.length);
+
+  // Edit one story and delete another — second boot must keep edit and not resurrect deleted story.
+  const storage = new LocalStorage({ notesDir: path.join(tmpDir, 'notes'), dataDir });
+  const list = storage.listStories();
+  storage.saveStory({ ...list[0], title: 'Edited title' });
+  storage.deleteStory(list[1].id);
+
+  assert.deepEqual(seedStories({ seedStoriesFile: bundledPath, dataDir }), []);
+  const after = storage.listStories();
+  assert.equal(after.length, bundled.length - 1);
+  assert.equal(after.find((s) => s.id === list[0].id).title, 'Edited title');
+  assert.equal(after.find((s) => s.id === list[1].id), undefined);
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
 test('simulation readiness, scenario prompts and plan steps', () => {

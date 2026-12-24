@@ -1,0 +1,72 @@
+[
+  {
+    "id": "story-connection-pool-fix",
+    "title": "Connection Pool Forensic Fix (15 Microservices — All 4 Phases in Prod)",
+    "axis": "result",
+    "set": "A",
+    "brandon": ["1", "2"],
+    "situation": "On a 15-microservice Java/Spring Boot platform running on Kubernetes against SQL Server, recurring morning outages hit store and order services with HikariPool 30,000ms timeouts showing total=0, active=0, idle=0 after 13-hour overnight idle windows. The initial assumption was database overload.",
+    "task": "As Staff Engineer, I had to isolate the real root cause without guessing, eliminate outages across all 15 services with zero downtime, and leave repeatable guardrails.",
+    "action": "First, I zoomed into forensic data instead of raising pool sizes blindly. I audited live sessions via sys.dm_exec_sessions and proved SQL Server was not the bottleneck: the entire platform held 533 connections out of 32,767 (1.6% utilization), with one service hoarding 200 connections (37%). Next, I queried SQL Server's RING_BUFFER_CONNECTIVITY and found 40+ forced disconnects per day with WSAECONNRESET 10054 and PhysicalConnectionIsKilled=0, proving Azure Load Balancer's 4-minute TCP idle timeout was silently evicting idle NAT entries overnight. I then audited the wider system and exposed three compounding issues: oversized pools, up to 94% index fragmentation with no maintenance job, and Spring Boot's open-in-view=true holding connections during JSON serialization. I zoomed out and authored a 5-phase, risk-graded remediation plan with explicit rollbacks. In Phase 1, I rolled out HikariCP keepalive-time=60s and max-lifetime=10m across all 15 services. In Phase 2, I right-sized pools from 533 down to ~200 with leak-detection-threshold=30s. In Phase 3, I designed non-blocking ONLINE=ON FILLFACTOR=80 index rebuilds plus a nightly maintenance procedure. In Phase 4, I piloted open-in-view=false on one service first before rolling it out to all 15. Finally, I defined Actuator HikariCP alerts and packaged 11 diagnostic SQL queries into a team runbook.",
+    "result": "All 4 phases shipped and were verified in production: overnight total=0 outages dropped from 40+ disconnects/day to 0 across all 15 services, active DB connections fell by 62% (533 to ~200), and index fragmentation dropped from 94% to under 10% with zero traffic blocking. The Actuator alerts and 11-query runbook remain in production. Takeaway: forensic evidence at the network layer plus phased rollouts solves both the outage and systemic debt.",
+    "completed": true,
+    "created": "2026-12-23",
+    "updated": "2026-12-23"
+  },
+  {
+    "id": "story-control-tower-modulith",
+    "title": "Control Tower: Modular Monolith + Hexagonal (Local/BigQuery) + React Monorepo",
+    "axis": "judgement",
+    "set": "A",
+    "brandon": ["1", "2"],
+    "situation": "When starting Control Tower—a new internal metrics platform at Walmart—nearby teams defaulted to microservices despite my prior audit showing 15 services serving ~250 users at 0.001 RPS.",
+    "task": "As Staff Engineer, I had to design a right-sized backend and React frontend architecture with fast local development despite BigQuery in production.",
+    "action": "First, I led the upfront architectural trade-off analysis comparing microservices against a Modular Monolith. I aligned engineering and stakeholders on Spring Modulith so we gained strict bounded-context isolation, explicit module APIs, and asynchronous Spring events inside a single deployable unit, while preserving clean seams to extract any module later if scale ever justified it. Second, I paired Spring Modulith with Hexagonal Architecture specifically to solve our BigQuery developer-experience bottleneck: I isolated persistence behind driven ports so engineers could run fast local repositories during daily coding and automated tests while production seamlessly plugged into BigQuery, avoiding slow cloud round-trips and extra query costs. Third, I introduced BDD practices to align Product, Engineering, and Data on a shared Ubiquitous Language across modules. Fourth, because Control Tower combined the Modular Monolith backend with a React frontend, I structured the codebase as a unified monorepo and built a decoupled CI/CD pipeline running independent frontend and backend validation checks across Dev, UAT, and Production. Finally, I documented the architecture, repository conventions, and pipeline blueprint openly so other engineering teams could evaluate and reuse it without tribal knowledge.",
+    "result": "Control Tower shipped cleanly across all 3 environments (Dev, UAT, Production) as 1 Modular Monolith instead of 15 services (93% fewer deployable units), with fast local tests decoupled from BigQuery. Even stronger: another Walmart team adopted our exact Modular Monolith, React monorepo, and CI/CD blueprint for next year's re-architecture. Takeaway: real innersource happens when a shipped blueprint makes developers noticeably faster.",
+    "completed": true,
+    "created": "2026-12-23",
+    "updated": "2026-12-23"
+  },
+  {
+    "id": "story-ai-era-org-talk",
+    "title": "Walmart-Wide AI Engineering Talk & Multi-Team AI Diagnostic Framework",
+    "axis": "influence",
+    "set": "A",
+    "brandon": ["1", "3"],
+    "situation": "As AI coding tools rolled out across Walmart engineering, many experienced engineers were skeptical and reluctant to adopt them, viewing AI as hype that threatened code quality, while others risked accepting generated code without architectural rigor.",
+    "task": "As Staff Engineer, I wanted to shift skeptical engineers' mindset across the organization and anchor AI adoption in measurable engineering fundamentals.",
+    "action": "Rather than debating one engineer at a time, I proactively proposed, designed, and delivered a company-wide engineering talk across Walmart titled Software Engineering Fundamentals in the AI Era. I grounded the talk in concrete engineering cases that senior developers actually care about—showing why engineers must lead request volume (RPS), active user scale, storage sizing, security permissions, and system architecture before prompting any AI tool. I demonstrated how keeping planning, constraints, and diff verification firmly human-in-the-loop—delegating only scoped coding execution to AI—protects quality while accelerating delivery. Beyond the talk, I apply a structured Staff framework to diagnose which teams use AI well versus struggling: I triangulate three signals—DORA paired with quality metrics (Lead Time dropping while PR size, rework rate, SonarQube findings, and Change Failure Rate stay flat or improve, versus bloated PRs and escaped defects), workflow maturity (repo guardrails and test-first verification), and qualitative 1:1 friction checks—so I can scale champion teams' patterns into an innersource playbook and run hands-on enablement directly in struggling teams' repos.",
+    "result": "The session reached engineering across Walmart, I earned formal company recognition/award for the talk, and skeptical engineers shifted from resisting AI to adopting architecture-first workflows backed by 3 measurable diagnostic signals (DORA + quality, workflow maturity, and 1:1 friction). Takeaway: influencing skeptical engineers on an unpopular change works through engineering rigor and objective guardrails, never mandates.",
+    "completed": true,
+    "created": "2026-12-23",
+    "updated": "2026-12-23"
+  },
+  {
+    "id": "story-bigquery-dashboard-perf",
+    "title": "Control Tower BigQuery Dashboard Optimization (19 Jobs → 1, 19s → 5s)",
+    "axis": "result",
+    "set": "B",
+    "brandon": ["1", "2", "3"],
+    "situation": "Control Tower's BigQuery-backed home dashboard—showing filterable cross-module snapshots like feature compliance, modular compliance, and feature planning—took 19 to 20 seconds to load, making leadership and cross-team demos frustrating.",
+    "task": "As Staff Engineer, I needed to diagnose the 20-second load time, optimize queries safely without breaking metric accuracy, and prevent future regressions.",
+    "action": "Instead of guessing, I formulated two explicit hypotheses: either the BigQuery datasets were genuinely too large, or our application was executing queries inefficiently. First, I disproved Hypothesis 1 empirically by running the raw SQL queries directly in TablePlus against BigQuery, where individual queries returned in 1 to 2 seconds—proving the bottleneck lived in our application layer. Next, I used AI tooling as a structured static-audit accelerator across our query layer to scan for N+1 patterns, redundant work, and caching gaps. I uncovered two major anti-patterns: queries were fetching huge collections just to iterate for the single latest update week—repeating that same lookup across nearly every query—and static catalog lookups had zero caching. I redesigned the dashboard path by consolidating redundant lookups, adding targeted caching, and collapsing the dashboard load from 19 BigQuery jobs down to 1. Because executive metric accuracy was critical, I designed a phased rollout across remaining queries to monitor latency, health, and 100% data parity per batch. Finally, I wrote a reusable Query Optimization Guide documenting anti-patterns, caching criteria, and AI-assisted pre-merge performance audits.",
+    "result": "On the home dashboard, we cut execution from 19 BigQuery jobs down to 1 (a 95% reduction in jobs) and slashed load time from 19 seconds to 5 seconds (a 74% reduction, nearly 4x faster) with 100% verified data parity across the staged rollout. The optimization guide now prevents regressions on new modules. Takeaway: pairing hypothesis-driven isolation with AI-assisted auditing and phased data-parity rollouts turns one-off fixes into lasting standards.",
+    "completed": true,
+    "created": "2026-12-23",
+    "updated": "2026-12-23"
+  },
+  {
+    "id": "story-merchone-onboarding",
+    "title": "MerchOne Micro-Frontend Onboarding, Hidden Bot Bug & Cross-Team Guide",
+    "axis": "people",
+    "set": "B",
+    "brandon": ["1", "2"],
+    "situation": "Onboarding our micro-frontend application onto Walmart's internal MerchOne platform took nearly 2 full months due to missing documentation, hidden permissions, and tooling friction.",
+    "task": "I had to unblock our production launch and prevent upcoming Walmart teams from paying the same 2-month onboarding tax.",
+    "action": "Throughout the integration, I systematically tracked and debugged every blocker instead of treating them as isolated support tickets. First, I audited and mapped all undocumented permission prerequisites across environments so our CI/CD and runtime roles could authenticate cleanly. Second, I identified and validated the exact repository plugins required for builds, security checks, and deployments, documenting each required configuration. Third, when our micro-frontend consistently failed to wire properly, I traced the automation pipeline step by step and uncovered a previously unknown bug in MerchOne's configuration-injection bot—an edge case even the MerchOne platform team had not encountered until our integration exposed it. I partnered directly with the MerchOne engineers, provided minimal reproduction steps to get the bot defect acknowledged and resolved, and drove our integration all the way into production. Finally, once live, I consolidated every permission checklist, repo plugin setup, micro-frontend wiring step, and known failure trap into a structured cross-team onboarding guide so future teams adopting MerchOne can integrate predictably.",
+    "result": "We shipped our micro-frontend cleanly to production after resolving the 2-month blockers, helped MerchOne fix 1 previously unknown platform-wide bot bug, and published a reusable onboarding guide targeting compression from ~2 months down to 1–2 weeks for upcoming teams. Takeaway: turning early-adopter friction into upstream bug fixes and shared docs creates org-wide Staff leverage.",
+    "completed": true,
+    "created": "2026-12-23",
+    "updated": "2026-12-23"
+  }
+]

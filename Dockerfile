@@ -9,12 +9,14 @@ ENV NODE_ENV=production \
     PORT=3456 \
     NOTES_DIR=/var/data/notes \
     DATA_DIR=/var/data/data \
-    SEED_NOTES_DIR=/app/notes
+    SEED_NOTES_DIR=/app/notes \
+    SEED_STORIES_FILE=/app/seed/stories.json
 
 COPY package.json server.js ./
 COPY lib ./lib
 COPY public ./public
 COPY notes ./notes
+COPY seed ./seed
 
 EXPOSE 3456
 CMD ["node", "server.js"]
